@@ -35,6 +35,7 @@ import '../common/search_capsule.dart';
 import '../common/status_chip.dart';
 import '../engine/engine_screen.dart';
 import '../engine/engine_status.dart';
+import '../onboarding/local_install.dart';
 import '../engine_settings/engine_settings_hub.dart';
 import '../engine_settings/web_search_page.dart';
 import 'media_settings_page.dart';
@@ -378,6 +379,15 @@ class SettingsScreen extends ConsumerWidget {
                 spot: SettingsIndex.entry(SettingsPageId.engine),
                 value: StatusChip(tone: engine.tone, label: engine.label),
                 onTap: () => _push(context, const EngineScreen()),
+              ),
+            if (!desktop)
+              SettingsTile(
+                key: const ValueKey('settings-termux-proot'),
+                icon: AppIcons.download,
+                tint: SettingsHues.hosts,
+                title: 'Termux PRoot 运行环境',
+                subtitle: '可选下载并安装本机 Linux 环境',
+                onTap: () => _push(context, const LocalInstallPage()),
               ),
             SettingsTile(
               icon: AppIcons.remoteHosts,
