@@ -1,0 +1,110 @@
+// Reads back, once per host, turns from before the annual talk heatmap began
+// counting. Only the person's own prompts count, and a fork counts only turns
+// after it split off. Runs when the heatmap opens.
+
+import 'dart:async';
+
+import 'package:dsh_client/dsh_client.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'connection_state.dart';
+import 'fork_prompt_receipt.dart';
+import 'hosts_state.dart';
+import 'talk_days_state.dart';
+import 'visit_days_state.dart';
+
+final talkBackfillProvider = Provider<TalkBackfill>(TalkBackfill.new);
+
+class TalkBackfill {
+  TalkBackfill(this._ref);
+
+  final Ref _ref;
+  Future<void>? _running;
+  static const _pages = 2000;
+
+  Future<void> run() => _running ??= _run().whenComplete(() => _running = null);
+
+  Future<void> _run() async {
+    final talk = _ref.read(talkDaysProvider.notifier);
+    await talk.ready;
+    final now = _ref.read(visitClockProvider)();
+    final from = DateTime(now.year, now.month, now.day - 7 * 53);
+    final to = talk.since;
+    final host = _ref.read(activeHostProvider);
+    final source = 'host:${host.kind.name}:${host.id}';
+    if (!to.isAfter(from) || talk.filled(source)) return;
+    talk.filling = true;
+    try {
+      await _guard(() => _fillHost(talk, source, host, from, to));
+    } finally {
+      if (_ref.mounted) talk.filling = false;
+    }
+  }
+
+  static Future<void> _guard(Future<void> Function() read) async {
+    try {
+      await read();
+    } on Object {
+      // A failed source is retried next time; the rest can still count.
+    }
+  }
+
+  Future<void> _fillHost(TalkDaysController talk, String source, HostRef host, DateTime from, DateTime to) async {
+    bool current() => _ref.mounted && _ref.read(activeHostProvider) == host;
+    if (!current()) return;
+    final client = _ref.read(activeConnectionProvider).value?.client;
+    if (client == null) return;
+    final turns = <int, int>{};
+    var pages = 0;
+    for (final session in await client.listSessions()) {
+      if (session.blank || session.isSubagent || session.updatedAt.isBefore(from)) continue;
+      try {
+        pages += await _readSession(client, session.sessionId, from, to, turns, _pages - pages);
+      } on DshRemoteException catch (error) {
+        if (error.code != 'session/not-found') rethrow;
+      }
+      if (!current()) return;
+      talk.fill(source, turns);
+      if (pages >= _pages) break;
+    }
+    if (current()) talk.fill(source, turns, done: true);
+  }
+
+  static Future<int> _readSession(
+    DshClient client,
+    String sessionId,
+    DateTime from,
+    DateTime to,
+    Map<int, int> turns,
+    int budget,
+  ) async {
+    final cut = await client.projections(sessionId);
+    if (cut == null || cut.asOfSeq < 0) return 0;
+    int? before;
+    var pages = 0;
+    while (pages < budget) {
+      final page = await client.history(sessionId, throughSeq: cut.asOfSeq, beforeSeq: before, maxMessages: 500);
+      pages++;
+      if (page.events.isEmpty) break;
+      final events = [...page.events]..sort((a, b) => b.seq.compareTo(a.seq));
+      if (!countOwnPrompts(events, from, to, turns)) break;
+      final oldest = events.last.seq;
+      if (!page.hasMore || (before != null && oldest >= before)) break;
+      before = oldest;
+    }
+    return pages;
+  }
+}
+
+@visibleForTesting
+bool countOwnPrompts(Iterable<SessionLogEvent> newestFirst, DateTime from, DateTime to, Map<int, int> turns) {
+  for (final event in newestFirst) {
+    if (event.type == forkSeedBoundary || event.time.isBefore(from)) return false;
+    if (event is UserMessageEvent && isOwnPrompt(event) && event.time.isBefore(to)) {
+      final day = dayKey(event.time.toLocal());
+      turns[day] = (turns[day] ?? 0) + 1;
+    }
+  }
+  return true;
+}

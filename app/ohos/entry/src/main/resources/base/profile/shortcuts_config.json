@@ -1,0 +1,19 @@
+{
+  "shortcuts": [
+    {
+      "shortcutId": "new_chat",
+      "label": "$string:shortcut_new_chat",
+      "icon": "$media:shortcut_new_chat",
+      "wants": [
+        {
+          "bundleName": "ccchimneyyy.dsh.go",
+          "moduleName": "entry",
+          "abilityName": "EntryAbility",
+          "parameters": {
+            "dshShortcut": "new"
+          }
+        }
+      ]
+    }
+  ]
+}

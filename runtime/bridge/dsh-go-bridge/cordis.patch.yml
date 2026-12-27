@@ -1,0 +1,6 @@
+# Layer applied when a profile lists this bundle.
+- insert:
+    - id: dsh-go-bridge
+      name: dsh-go-bridge
+    # rtbuild.py copies rows below this marker into the app runtime overlay.
+    # --- shared rows ---
