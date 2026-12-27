@@ -28,6 +28,9 @@ class UsageStatsController extends Notifier<UsageStatsState> {
   void markNoticed() {}
   void count(Object _) {}
   void plugins(int _) {}
+  bool get observesChatLogUsage => false;
+  void chatLogUsage(Object? _, {required bool partial, required bool local}) {}
+  void tokens(int input, int output) {}
   UsageSettlement? beginOperation(Object _) => null;
 }
 
