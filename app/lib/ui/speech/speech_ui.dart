@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../speech/call/voice_call.dart';
 import '../../speech/deepseek_speech.dart';
 import '../../speech/read_aloud.dart';
 import '../chat/secret_mask.dart';
@@ -17,7 +16,6 @@ import '../common/brief_notice.dart';
 /// refused recording means it heard nothing), else 朗读.
 String speechErrorText(L10n l10n, Object error, {bool listening = false}) => switch (error) {
   ReadAloudNotSetUp() => l10n.speechNotSetUp,
-  CallSendFailed() => l10n.speechCallSendFailed,
   DeepSeekSpeechError(:final failure) => switch (failure) {
     DeepSeekSpeechFailure.noCredential => l10n.speechNoCredential,
     DeepSeekSpeechFailure.accountUnusable => l10n.speechAccountUnusable,

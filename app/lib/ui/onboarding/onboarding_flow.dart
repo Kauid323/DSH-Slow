@@ -118,10 +118,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     // host has only the first two.
     final steps = !widget.chooseRuntime && !widget.beside
         ? const <OnboardingStep>[]
-        : step == OnboardingStep.slim && !widget.beside
-        ? const [OnboardingStep.runtime, OnboardingStep.slim]
         : const [
-            OnboardingStep.runtime,
             OnboardingStep.slim,
             OnboardingStep.appearance,
             OnboardingStep.access,

@@ -22,7 +22,7 @@ jobs:
   build:
     name: Compile Android APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -54,13 +54,20 @@ jobs:
         with:
           gradle-version: ${{ env.GRADLE_VERSION }}
 
-      - name: Compile Android ARM64 debug APK
-        run: bash tooling/build-apk.sh --debug --no-companion --no-star --flavor arm64
+      - name: Compile Android ARM64 release APK
+        working-directory: app
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' pubspec.yaml)
+          code=$(python3 ../tooling/build_number.py)
+          flutter build apk --release --flavor arm64 --target-platform android-arm64 \
+            --build-name "$version" --build-number "$code" \
+            "--dart-define=DSH_APP_VERSION=$version+$code"
 
       - name: Upload Android APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-apk-arm64-debug
+          name: android-apk-arm64-release
           path: app/build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
           retention-days: 7
